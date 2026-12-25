@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>AI 网络环境跑分 · OpenAI / Claude / Gemini</title>
+<style>
+:root {
+  --bg: #f4f6fb; --bg2: #eef2f8; --card: #ffffff; --text: #142033; --muted: #5c6b82;
+  --line: #e2e8f2; --accent: #2f6fed; --good: #0f8a5f; --goodbg: #e7f7f0;
+  --warn: #b86a00; --warnbg: #fff4e0; --bad: #c2364a; --badbg: #fdecef;
+  --info: #2457c5; --infobg: #eaf1ff; --shadow: 0 10px 30px rgba(20, 36, 70, 0.06);
+  --radius: 18px;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+html[data-theme="dark"] {
+  --bg: #0c1220; --bg2: #10182a; --card: #151e31; --text: #e8eef8; --muted: #9aabc4;
+  --line: #27344c; --accent: #7aa2ff; --good: #3ddea0; --goodbg: #123528;
+  --warn: #ffc56d; --warnbg: #3a2c12; --bad: #ff8b9a; --badbg: #3a1820;
+  --info: #9db8ff; --infobg: #1a2744; --shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: var(--sans);
+  background:
+    radial-gradient(1200px 500px at 10% -10%, rgba(47, 111, 237, 0.12), transparent 60%),
+    radial-gradient(900px 420px at 100% 0%, rgba(15, 138, 95, 0.08), transparent 55%),
+    var(--bg);
+  color: var(--text); line-height: 1.55; min-height: 100vh;
+}
+button, input { font-family: inherit; }
+.wrap { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 22px 0 64px; }
+header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.logo {
+  width: 42px; height: 42px; border-radius: 12px; flex: 0 0 auto;
+  background: linear-gradient(145deg, #2f6fed, #6d5efc); color: white;
+  display: grid; place-items: center; font-weight: 800;
+  box-shadow: 0 8px 18px rgba(47, 111, 237, 0.28);
+}
+.brand h1 { font-size: 18px; margin: 0; letter-spacing: -0.02em; }
+.brand p { margin: 0; color: var(--muted); font-size: 12px; }
+.iconbtn, .btn, .tab { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 12px; cursor: pointer; }
+.iconbtn { width: 42px; height: 42px; font-size: 18px; }
+.hero, .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.hero { padding: 22px; margin-bottom: 16px; }
+.hero h2 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.03em; }
+.lead { margin: 0 0 16px; color: var(--muted); max-width: 78ch; }
+.controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+.field { flex: 1 1 240px; min-width: 0; }
+.field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.field input {
+  width: 100%; height: 46px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--bg2); color: var(--text); padding: 0 12px; font-size: 15px;
+}
+.btn { min-height: 42px; padding: 8px 16px; font-weight: 650; }
+.btn.primary { background: linear-gradient(180deg, #3b7cff, #2a62e0); color: white; border-color: transparent; min-width: 168px; min-height: 46px; }
+.btn.primary:disabled { opacity: 0.65; cursor: wait; }
+.btn.ghost { background: transparent; }
+.progress-wrap { margin-top: 16px; }
+.progress-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.bar { height: 8px; background: var(--bg2); border-radius: 99px; overflow: hidden; }
+.bar > span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2f6fed, #19b37a); transition: width 0.25s ease; }
+.stages { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.stage { font-size: 12px; padding: 4px 8px; border-radius: 999px; background: var(--bg2); color: var(--muted); }
+.stage.on { background: var(--infobg); color: var(--info); }
+.stage.done { background: var(--goodbg); color: var(--good); }
+.grid-score { display: grid; grid-template-columns: 280px 1fr; gap: 16px; margin-bottom: 16px; }
+.dash { padding: 20px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.gauge { position: relative; width: 180px; height: 180px; }
+.gauge svg { width: 180px; height: 180px; transform: rotate(-90deg); }
+.gauge .val { position: absolute; inset: 0; display: grid; place-items: center; }
+.gauge .num { font-size: 44px; font-weight: 780; letter-spacing: -0.04em; line-height: 1; }
+.gauge .den { color: var(--muted); font-size: 12px; }
+.grade { margin-top: 8px; font-weight: 800; font-size: 22px; letter-spacing: 0.08em; }
+.small { font-size: 12px; color: var(--muted); }
+.ai-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ai { padding: 16px; min-width: 0; }
+.ai h3 { margin: 0; font-size: 16px; }
+.ai .who { font-size: 12px; color: var(--muted); }
+.ai p { margin: 0; }
+.scoreline { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 8px 0; }
+.scoreline b { font-size: 32px; letter-spacing: -0.04em; }
+.badge { display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.b-good { background: var(--goodbg); color: var(--good); }
+.b-warn { background: var(--warnbg); color: var(--warn); }
+.b-bad { background: var(--badbg); color: var(--bad); }
+.b-info { background: var(--infobg); color: var(--info); }
+.b-muted { background: var(--bg2); color: var(--muted); border: 1px solid var(--line); }
+.section { padding: 18px; margin-bottom: 16px; }
+.section h2 { margin: 0 0 4px; font-size: 18px; }
+.section .sub { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+.kv { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.kv .item { background: var(--bg2); border-radius: 14px; padding: 12px; min-width: 0; }
+.kv .k { font-size: 12px; color: var(--muted); }
+.kv .v { font-weight: 700; margin-top: 2px; overflow-wrap: anywhere; }
+.note { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg2); color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.note strong { color: var(--text); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 650; white-space: nowrap; }
+.table-scroll { overflow-x: auto; max-width: 100%; }
+.matrix { display: grid; gap: 12px; }
+.prov { border: 1px solid var(--line); border-radius: 14px; padding: 12px; min-width: 0; }
+.prov h3 { margin: 0 0 8px; font-size: 15px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.checks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.check { background: var(--bg2); border-radius: 14px; padding: 12px; min-width: 0; }
+.check h3 { margin: 0 0 6px; font-size: 14px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.advice { margin: 0; padding-left: 18px; }
+.advice li { margin: 6px 0; }
+.hist-actions, .script-head { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.tab { padding: 8px 12px; }
+.tab[aria-selected="true"] { background: var(--infobg); color: var(--info); border-color: transparent; font-weight: 700; }
+pre {
+  margin: 0; padding: 12px; border-radius: 12px; background: #0e1628; color: #e6eefc;
+  overflow: auto; font-family: var(--mono); font-size: 12px; line-height: 1.5; max-height: 420px;
+  white-space: pre;
+}
+details { margin-top: 10px; }
+summary { cursor: pointer; font-weight: 650; }
+.footer { color: var(--muted); font-size: 12px; margin-top: 8px; }
+.split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 12px; }
+.rename {
+  width: 120px; max-width: 32vw; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg2); color: var(--text); padding: 4px 6px;
+}
+@media (max-width: 900px) {
+  .grid-score, .split { grid-template-columns: minmax(0, 1fr); }
+  .ai-cards, .checks, .kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero h2 { font-size: 22px; }
+}
+@media (max-width: 560px) {
+  .wrap { width: min(1180px, calc(100% - 20px)); padding-top: 14px; }
+  .ai-cards, .checks, .kv { grid-template-columns: minmax(0, 1fr); }
+  .brand h1 { font-size: 16px; }
+  .controls .btn { width: 100%; }
+  th, td { padding: 7px 6px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">AI</div>
+      <div>
+        <h1>AI 网络环境跑分</h1>
+        <p>面向 OpenAI · Claude · Gemini 的出口与连通体检</p>
+      </div>
+    </div>
+    <button class="iconbtn" id="themeBtn" type="button" aria-label="切换深色或浅色模式" title="切换主题">◐</button>
+  </header>
+
+  <section class="hero">
+    <h2>测清楚这条线路适不适合用御三家</h2>
+    <p class="lead">在浏览器里实测出口 IP、到三家域名的连通与耗时，以及时区、语言、WebRTC 是否和出口地区打架。分数是按公开规则加权算出的环境参考，不是平台官方风控分，也读不到对方返回的 403 / 451。</p>
+    <div class="controls">
+      <div class="field">
+        <label for="nodeName">节点备注（可选）</label>
+        <input id="nodeName" maxlength="40" placeholder="例如：美国-住宅、日本-备用" autocomplete="off">
+      </div>
+      <button class="btn primary" id="runBtn" type="button">开始全面跑分</button>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-meta"><span id="stageText">尚未开始</span><span id="pctText">0%</span></div>
+      <div class="bar" aria-hidden="true"><span id="bar"></span></div>
+      <div class="stages" id="stages">
+        <span class="stage" data-stage="ip">1 IP 识别</span>
+        <span class="stage" data-stage="net">2 御三家连通与延迟</span>
+        <span class="stage" data-stage="env">3 环境指纹体检</span>
+        <span class="stage" data-stage="score">4 生成评分</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid-score" id="scoreArea">
+    <div class="card dash">
+      <div class="gauge">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" stroke-width="10"></circle>
+          <circle id="gaugeArc" cx="60" cy="60" r="50" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16"></circle>
+        </svg>
+        <div class="val"><div><div class="num" id="totalScore">—</div><div class="den">综合跑分 / 100</div></div></div>
+      </div>
+      <div class="grade" id="gradeText">未测</div>
+      <div class="small" id="gradeHint">完成一次跑分后显示 S / A / B / C / D</div>
+    </div>
+    <div class="ai-cards" id="aiCards">
+      <article class="card ai" data-ai="openai"><div class="who">OpenAI</div><h3>ChatGPT</h3><div class="scoreline"><b>—</b><span class="badge b-muted">待测</span></div><p class="small">等待跑分</p></article>
+      <article class="card ai" data-ai="claude"><div class="who">Anthropic</div><h3>Claude</h3><div class="scoreline"><b>—</b><span class="badge b-muted">待测</span></div><p class="small">等待跑分</p></article>
+      <article class="card ai" data-ai="gemini"><div class="who">Google</div><h3>Gemini</h3><div class="scoreline"><b>—</b><span class="badge b-muted">待测</span></div><p class="small">等待跑分</p></article>
+    </div>
+  </section>
+
+  <section class="card section" id="ipSection">
+    <h2>出口 IP 与纯净度画像</h2>
+    <p class="sub">地理与 ASN 来自公开 IP 库的查询结果。IP 类型是根据 ASN、组织名关键词和部分库自带的 hosting 标记做的估算，不是平台给出的风险分。</p>
+    <div class="kv" id="ipKv">
+      <div class="item"><div class="k">出口 IP</div><div class="v" id="ipAddr">—</div></div>
+      <div class="item"><div class="k">国家 / 地区</div><div class="v" id="ipCountry">—</div></div>
+      <div class="item"><div class="k">城市</div><div class="v" id="ipCity">—</div></div>
+      <div class="item"><div class="k">ASN</div><div class="v" id="ipAsn">—</div></div>
+      <div class="item"><div class="k">运营商 / 组织</div><div class="v" id="ipOrg">—</div></div>
+      <div class="item"><div class="k">IP 类型估算</div><div class="v" id="ipType">—</div></div>
+      <div class="item"><div class="k">IP 库时区</div><div class="v" id="ipTz">—</div></div>
+      <div class="item"><div class="k">数据来源</div><div class="v" id="ipSrc">—</div></div>
+    </div>
+    <div class="note" id="ipBasis">评估依据会在跑分后写在这里。</div>
+    <div class="note" id="ipConsistency">多源出口一致性：尚未检测。</div>
+    <details>
+      <summary>内置的机房 / 云厂商与住宅 ISP 识别依据</summary>
+      <p class="small">机房与常见代理段按 ASN 编号和组织名关键词匹配，包括 AWS、Google Cloud、Azure、DigitalOcean、Vultr / Choopa、Linode / Akamai、Hetzner、OVH、Oracle、Alibaba、Tencent、Huawei Cloud、Cloudflare、M247、Datacamp、DMIT、Bandwagon / IT7、Contabo、Leaseweb、Cogent 等。住宅与商宽按主流接入运营商名称识别，例如 Comcast、Verizon、AT&amp;T、Deutsche Telekom、NTT、KDDI、Singtel、中华电信、China Telecom 等。关键词没命中时标为「未能判定」，不会编造纯净度百分比。</p>
+    </details>
+  </section>
+
+  <section class="card section" id="netSection">
+    <h2>御三家连通性、延迟与地区合规</h2>
+    <p class="sub">每个端点连续请求 3 轮，单轮超时 6 秒。受浏览器跨域限制，<strong>no-cors</strong> 只能知道请求有没有在超时前拿到响应，以及花了多久；响应是不透明的，页面读不到 HTTP 状态码，因此不能把「连通」理解成「账号可用」或「没有 403 / 451」。</p>
+    <div class="matrix" id="matrix"><p class="small">尚未测速。</p></div>
+    <h3 style="margin:18px 0 6px;font-size:15px;">地区支持度（按官方公开名单对照出口国家码）</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>平台</th><th>出口地区判定</th><th>说明</th></tr></thead>
+        <tbody id="regionBody"><tr><td colspan="3" class="small">尚未判定。</td></tr></tbody>
+      </table>
+    </div>
+    <p class="small" id="regionNote">名单核对日期：2026-12-25。OpenAI 依据帮助中心支持国家列表；Claude 依据 Anthropic Supported Regions（生效 2026-11-12）；Gemini 依据 Google AI Studio / Gemini API 可用地区。消费级 Gemini 应用与 API 的开放范围可能不完全相同，这里按 API / AI Studio 名单判断。中国大陆、香港、澳门不在三家公开支持名单中。常见可用地区如美国、日本、新加坡、台湾、英国、加拿大、德国、澳大利亚在三家名单内，但 Claude 对机房 IP 与环境不一致通常更敏感，这是经验判断，不是官方评分。</p>
+    <details>
+      <summary>辅助生态参考（不计入御三家主分）</summary>
+      <div class="table-scroll" id="auxBox"><p class="small">尚未测速。</p></div>
+    </details>
+  </section>
+
+  <section class="card section" id="envSection">
+    <h2>环境指纹与风控一致性体检</h2>
+    <p class="sub">这里比较的是浏览器自己暴露的时区、语言，以及 WebRTC 候选地址，和出口 IP 所在地区是否一致。不一致不等于一定被封，只是常见的环境冲突信号。</p>
+    <div class="checks" id="envChecks">
+      <div class="check"><h3>时区一致性</h3><p class="small">尚未检测</p></div>
+      <div class="check"><h3>语言与区域</h3><p class="small">尚未检测</p></div>
+      <div class="check"><h3>WebRTC 泄露</h3><p class="small">尚未检测</p></div>
+    </div>
+  </section>
+
+  <section class="card section" id="ruleSection">
+    <h2>透明评分细则与优化建议</h2>
+    <p class="sub">每家满分 100，由四块相加：地区合规 35、IP 类型估算 25、连通与延迟 25、环境一致性 15。综合分是三家得分的平均值。若出口地区不在该平台支持名单中，该平台得分最高记 48。Claude 在 IP 类型这一项对机房 / 代理段扣得更重，这是按 Claude 对机房线路更敏感的经验加权，不是 Anthropic 公布的公式。</p>
+    <div class="split">
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>项目</th><th>OpenAI</th><th>Claude</th><th>Gemini</th></tr></thead>
+          <tbody id="breakBody"><tr><td colspan="4" class="small">尚未评分。</td></tr></tbody>
+        </table>
+      </div>
+      <div>
+        <h3 style="margin:0 0 6px;font-size:15px;">针对性建议</h3>
+        <ul class="advice" id="adviceList"><li class="small">跑分完成后生成。</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="card section" id="histSection">
+    <h2>节点对比历史</h2>
+    <p class="sub">每次跑分自动保存在本机浏览器 localStorage，不会上传。可直接修改节点备注，也可删除单条或清空。</p>
+    <div class="hist-actions">
+      <button class="btn" id="copyReportBtn" type="button">复制纯文本测速报告</button>
+      <button class="btn ghost" id="clearHistBtn" type="button">清空历史</button>
+      <span class="small" id="copyHint"></span>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>节点</th><th>出口 IP / 地区</th><th>IP 类型</th><th>综合</th>
+            <th>OpenAI</th><th>Claude</th><th>Gemini</th><th>平均延迟</th><th>测试时间</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="histBody"><tr><td colspan="10" class="small">还没有记录。</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card section" id="scriptSection">
+    <h2>本机终端深度检测脚本</h2>
+    <p class="sub">网页看不到原始状态码。把脚本粘到本机终端运行，curl 会按系统代理或 HTTP_PROXY / HTTPS_PROXY 发出请求，并打印真实 HTTP 状态码、TTFB 和总耗时。</p>
+    <div class="script-head">
+      <div class="tabs" role="tablist">
+        <button class="tab" id="tabBash" type="button" role="tab" aria-selected="true">macOS / Linux (Bash)</button>
+        <button class="tab" id="tabPs" type="button" role="tab" aria-selected="false">Windows (PowerShell)</button>
+      </div>
+      <button class="btn" id="copyScriptBtn" type="button">一键复制脚本</button>
+      <span class="small" id="scriptHint"></span>
+    </div>
+    <pre id="scriptPre" tabindex="0"></pre>
+  </section>
+
+  <p class="footer">本页为纯静态单文件，不加载外部脚本、样式或字体。IP 查询会访问公开的 IP 信息服务；连通性测试会向对应 AI 域名发起浏览器请求。结果只反映测试当时的网络路径。</p>
+</div>
+<script>
+(function () {
+  "use strict";
+
+  var HIST_KEY = "ai-net-bench-history-v1";
+  var THEME_KEY = "ai-net-bench-theme";
+  var TIMEOUT_MS = 6000;
+  var ROUNDS = 3;
+
+  var OPENAI_OK = "AL DZ AF AX AD AO AG AR AM AW AU AT AZ BS BH BD BB BE BZ BM BJ BT BO BA BW BR BN BG BF BI CV KH CM CA KY CF TD CL CO KM CG CD CR CI HR CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FO FJ FI FR GF PF TF GA GM GE DE GH GR GD GL GT GP GN GW GY HT VA HN HU IS IN ID IQ IE IL IT JM JP JO KZ KE KI KW KG LA LV LB LS LR LY LI LT LU MG MW MY MV ML MT MH MQ MR MU YT MX FM MD MC MN ME MA MZ MM NA NR NP NL NC NZ NI NE NG MK NO OM PK PW PS PA PG PY PE PH PL PT QA RE RO RW BL SH KN LC MF PM VC WS SM ST SA SN RS SC SL SG SK SI SB SO ZA KR SS ES LK SR SE CH SD SJ TW TJ TZ TH TL TG TO TT TN TR TM TV UG UA AE GB US UY UZ VU VN WF YE ZM ZW";
+  var CLAUDE_OK = "AL DZ AD AO AG AR AM AU AT AZ BS BH BD BB BE BZ BJ BT BO BA BW BR BN BG BF BI CV KH CM CA CF TD CL CO KM CG CD CR CI HR CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FJ FI FR GA GM GE DE GH GR GD GT GN GW GY HT HN HU IS IN ID IQ IE IL IT JM JP JO KZ KE KI KW KG LA LV LB LS LR LY LI LT LU MG MW MY MV ML MT MH MR MU MX FM MD MC MN ME MA MZ NA NR NP NL NZ NI NE NG MK NO OM PK PW PS PA PG PY PE PH PL PT QA RO RW KN LC VC WS SM ST SA SN RS SC SL SG SK SI SO SB ZA KR SS ES LK SD SR SE CH TW TJ TZ TH TL TG TO TT TN TR TM TV UG UA AE GB US UY UZ VU VA VN ZM ZW";
+  var GEMINI_OK = "AL DZ AS AD AO AI AQ AG AR AM AW AU AT AZ BS BH BD BB BE BZ BJ BM BT BO BA BW BR IO VG BN BG BF BI CV KH CM CA BQ KY CF TD CL CX CC CO KM CK CR CI HR CU CW CZ CD DK DJ DM DO EC EG SV GQ ER EE SZ ET FK FO FJ FI FR GF GA GM GE DE GH GI GR GL GD GU GT GG GN GW GY HT HM HN HU IS IN ID IQ IE IM IL IT JM JP JE JO KZ KE KI XK KW KG LA LV LB LS LR LY LI LT LU MG MW MY MV ML MT MH MR MU MX FM MD MC MN ME MS MA MZ NA NR NP NL NC NZ NI NE NG NU NF MK MP NO OM PK PW PS PA PG PY PE PH PN PL PT PR QA CY CG RO RW RE BL SH KN LC PM VC WS SM ST SA SN RS SC SL SG SK SI SB SO ZA GS KR SS ES LK SD SR SE CH SY TW TJ TZ TH TL TG TK TO TT TN TM TC TV TR UG UA AE GB US UM UY VI UZ VU VA VE VN WF EH YE ZM ZW AX";
+
+  var DC_ASN = {
+    16509: "AWS", 14618: "AWS", 8987: "AWS",
+    15169: "Google", 396982: "Google Cloud", 19527: "Google",
+    8075: "Microsoft Azure", 8068: "Microsoft", 8069: "Microsoft",
+    14061: "DigitalOcean",
+    20473: "Vultr / Choopa", 64515: "Vultr",
+    63949: "Linode / Akamai", 20940: "Akamai",
+    24940: "Hetzner", 213230: "Hetzner",
+    16276: "OVH",
+    31898: "Oracle Cloud",
+    45102: "Alibaba Cloud", 37963: "Alibaba",
+    45090: "Tencent Cloud", 132203: "Tencent",
+    136907: "Huawei Cloud", 55990: "Huawei Cloud",
+    13335: "Cloudflare",
+    9009: "M247",
+    212238: "Datacamp / CDN77", 60068: "Datacamp",
+    906: "DMIT",
+    25820: "IT7 Networks / Bandwagon",
+    213371: "BandwagonHost",
+    51167: "Contabo",
+    60781: "Leaseweb", 16265: "Leaseweb",
+    174: "Cogent",
+    36352: "ColoCrossing",
+    53667: "FranTech / BuyVM",
+    12876: "Scaleway",
+    62240: "Clouvider",
+    40676: "Psychz",
+    8100: "QuadraNet",
+    21859: "Zenlayer",
+    35913: "DediPath",
+    47583: "Hostinger",
+    199524: "Gcore"
+  };
+
+  var DC_WORDS = [
+    ["amazon", "AWS"], ["aws", "AWS"], ["google cloud", "Google Cloud"], ["google llc", "Google"],
+    ["microsoft", "Microsoft"], ["azure", "Azure"], ["digitalocean", "DigitalOcean"],
+    ["vultr", "Vultr"], ["choopa", "Choopa"], ["linode", "Linode"], ["akamai", "Akamai"],
+    ["hetzner", "Hetzner"], ["ovh", "OVH"], ["oracle", "Oracle"], ["alibaba", "Alibaba"],
+    ["aliyun", "Alibaba"], ["tencent", "Tencent"], ["huawei", "Huawei"],
+    ["cloudflare", "Cloudflare"], ["m247", "M247"], ["datacamp", "Datacamp"],
+    ["cdn77", "CDN77"], ["dmit", "DMIT"], ["bandwagon", "Bandwagon"], ["it7 networks", "IT7"],
+    ["contabo", "Contabo"], ["leaseweb", "Leaseweb"], ["cogent", "Cogent"],
+    ["colocrossing", "ColoCrossing"], ["psychz", "Psychz"], ["quadranet", "QuadraNet"],
+    ["hostinger", "Hostinger"], ["scaleway", "Scaleway"], ["zenlayer", "Zenlayer"],
+    ["packethub", "PacketHub"], ["clouvider", "Clouvider"]
+  ];
+
+  var PROXY_WORDS = [
+    ["warp", "Cloudflare WARP"], ["vpn", "VPN"], ["proxy", "Proxy"],
+    ["mullvad", "Mullvad"], ["nordvpn", "NordVPN"], ["datacamp", "Datacamp"],
+    ["cdn77", "CDN77"], ["m247", "M247"], ["packethub", "PacketHub"]
+  ];
+
+  var RES_WORDS = [
+    ["comcast", "Comcast"], ["verizon", "Verizon"], ["at&t", "AT&T"], ["att services", "AT&T"],
+    ["spectrum", "Spectrum"], ["charter", "Charter"], ["cox communications", "Cox"],
+    ["deutsche telekom", "Deutsche Telekom"], ["vodafone", "Vodafone"], ["orange", "Orange"],
+    ["telefonica", "Telefonica"], ["virgin media", "Virgin Media"], ["british telecom", "BT"],
+    ["singtel", "Singtel"], ["singnet", "SingNet"], ["starhub", "StarHub"],
+    ["chunghwa", "Chunghwa Telecom"], ["hinet", "HiNet"], ["kddi", "KDDI"],
+    ["softbank", "SoftBank"], ["ntt", "NTT"], ["docomo", "NTT Docomo"],
+    ["china telecom", "China Telecom"], ["china unicom", "China Unicom"], ["china mobile", "China Mobile"],
+    ["pccw", "PCCW"], ["hkt", "HKT"], ["telstra", "Telstra"], ["optus", "Optus"],
+    ["rogers", "Rogers"], ["bell canada", "Bell Canada"],
+    ["korea telecom", "KT"], ["sk broadband", "SK Broadband"],
+    ["t-mobile", "T-Mobile"], ["tmobile", "T-Mobile"], ["frontier", "Frontier"],
+    ["centurylink", "CenturyLink"], ["swisscom", "Swisscom"],
+    ["telus", "TELUS"], ["biglobe", "BIGLOBE"]
+  ];
+
+  var TZ_COUNTRY = {
+    "Asia/Shanghai": "CN", "Asia/Urumqi": "CN", "Asia/Chongqing": "CN", "Asia/Harbin": "CN",
+    "Asia/Hong_Kong": "HK", "Asia/Macau": "MO", "Asia/Taipei": "TW",
+    "Asia/Singapore": "SG", "Asia/Tokyo": "JP", "Asia/Seoul": "KR",
+    "Asia/Kolkata": "IN", "Asia/Calcutta": "IN", "Asia/Dubai": "AE",
+    "Asia/Bangkok": "TH", "Asia/Jakarta": "ID", "Asia/Kuala_Lumpur": "MY",
+    "Asia/Manila": "PH", "Asia/Ho_Chi_Minh": "VN", "Asia/Saigon": "VN",
+    "Europe/London": "GB", "Europe/Berlin": "DE", "Europe/Paris": "FR",
+    "Europe/Amsterdam": "NL", "Europe/Madrid": "ES", "Europe/Rome": "IT",
+    "Europe/Moscow": "RU", "Europe/Istanbul": "TR",
+    "America/New_York": "US", "America/Chicago": "US", "America/Denver": "US",
+    "America/Los_Angeles": "US", "America/Phoenix": "US", "America/Anchorage": "US",
+    "Pacific/Honolulu": "US", "America/Toronto": "CA", "America/Vancouver": "CA",
+    "Australia/Sydney": "AU", "Australia/Melbourne": "AU", "Australia/Perth": "AU",
+    "Pacific/Auckland": "NZ"
+  };
+
+  var COUNTRY_ZH = {
+    US: "美国", JP: "日本", SG: "新加坡", TW: "台湾", GB: "英国", CA: "加拿大",
+    DE: "德国", AU: "澳大利亚", KR: "韩国", FR: "法国", NL: "荷兰", IN: "印度",
+    CN: "中国大陆", HK: "中国香港", MO: "中国澳门", RU: "俄罗斯", BY: "白俄罗斯",
+    KP: "朝鲜", IR: "伊朗", SY: "叙利亚", CU: "古巴", VN: "越南", TH: "泰国",
+    MY: "马来西亚", PH: "菲律宾", ID: "印度尼西亚", AE: "阿联酋", NZ: "新西兰",
+    IT: "意大利", ES: "西班牙", CH: "瑞士", SE: "瑞典", BR: "巴西", TR: "土耳其",
+    UA: "乌克兰", IE: "爱尔兰", PL: "波兰", MX: "墨西哥"
+  };
+
+  var PROVIDERS = [
+    { id: "openai", name: "OpenAI / ChatGPT", endpoints: [
+      { label: "api.openai.com", url: "https://api.openai.com/" },
+      { label: "chatgpt.com", url: "https://chatgpt.com/" }
+    ]},
+    { id: "claude", name: "Anthropic / Claude", endpoints: [
+      { label: "api.anthropic.com", url: "https://api.anthropic.com/" },
+      { label: "claude.ai", url: "https://claude.ai/" }
+    ]},
+    { id: "gemini", name: "Google / Gemini", endpoints: [
+      { label: "generativelanguage.googleapis.com", url: "https://generativelanguage.googleapis.com/" },
+      { label: "gemini.google.com", url: "https://gemini.google.com/" }
+    ]}
+  ];
+
+  var AUX = [
+    { name: "xAI Grok", url: "https://api.x.ai/", label: "api.x.ai" },
+    { name: "Cursor", url: "https://api.cursor.sh/", label: "api.cursor.sh" },
+    { name: "GitHub", url: "https://github.com/", label: "github.com" }
+  ];
+
+  var BASH_SCRIPT = [
+    "#!/usr/bin/env bash",
+    "# AI 网络深度检测：打印出口信息与真实 HTTP 状态码（curl 会使用本机代理变量）",
+    "set -u",
+    "echo '== 代理变量 =='",
+    "echo \"HTTP_PROXY=\${HTTP_PROXY:-} HTTPS_PROXY=\${HTTPS_PROXY:-} ALL_PROXY=\${ALL_PROXY:-}\"",
+    "echo",
+    "echo '== Cloudflare cdn-cgi/trace =='",
+    "curl -sS -m 15 https://www.cloudflare.com/cdn-cgi/trace || echo 'trace 失败'",
+    "echo",
+    "echo '== 出口 IP（ipify） =='",
+    "curl -sS -m 15 https://api64.ipify.org || echo 'ipify 失败'",
+    "echo; echo",
+    "probe() {",
+    "  local name=\"$1\" url=\"$2\"",
+    "  local out",
+    "  out=$(curl -sS -o /dev/null -m 20 -L --max-redirs 5 \\",
+    "    -w '%{http_code}  ttfb=%{time_starttransfer}s  total=%{time_total}s  remote=%{remote_ip}' \\",
+    "    \"$url\" 2>&1) || true",
+    "  printf '%-28s %s\\n' \"$name\" \"$out\"",
+    "}",
+    "echo '== 御三家真实状态码 =='",
+    "probe 'OpenAI api.openai.com' 'https://api.openai.com/'",
+    "probe 'OpenAI chatgpt.com' 'https://chatgpt.com/'",
+    "probe 'Claude api.anthropic.com' 'https://api.anthropic.com/'",
+    "probe 'Claude claude.ai' 'https://claude.ai/'",
+    "probe 'Gemini generativelanguage' 'https://generativelanguage.googleapis.com/'",
+    "probe 'Gemini gemini.google.com' 'https://gemini.google.com/'",
+    "echo",
+    "echo '说明：状态码 403/451 或地区拦截页，只能由 curl 这类能读取响应的客户端看到。浏览器 no-cors 看不到。'"
+  ].join("\n");
+
+  var PS_SCRIPT = [
+    "# AI 网络深度检测（Windows PowerShell）",
+    "# 使用系统自带 curl.exe，会遵循 HTTP_PROXY / HTTPS_PROXY",
+    "Write-Host '== 代理变量 =='",
+    "Write-Host \"HTTP_PROXY=$env:HTTP_PROXY HTTPS_PROXY=$env:HTTPS_PROXY ALL_PROXY=$env:ALL_PROXY\"",
+    "Write-Host ''",
+    "Write-Host '== Cloudflare cdn-cgi/trace =='",
+    "curl.exe -sS -m 15 https://www.cloudflare.com/cdn-cgi/trace",
+    "Write-Host ''",
+    "Write-Host '== 出口 IP（ipify） =='",
+    "curl.exe -sS -m 15 https://api64.ipify.org",
+    "Write-Host ''",
+    "function Probe($name, $url) {",
+    "  $out = curl.exe -sS -o NUL -m 20 -L --max-redirs 5 -w '%{http_code}  ttfb=%{time_starttransfer}s  total=%{time_total}s  remote=%{remote_ip}' $url 2>&1",
+    "  '{0,-28} {1}' -f $name, ($out -join ' ')",
+    "}",
+    "Write-Host '== 御三家真实状态码 =='",
+    "Probe 'OpenAI api.openai.com' 'https://api.openai.com/'",
+    "Probe 'OpenAI chatgpt.com' 'https://chatgpt.com/'",
+    "Probe 'Claude api.anthropic.com' 'https://api.anthropic.com/'",
+    "Probe 'Claude claude.ai' 'https://claude.ai/'",
+    "Probe 'Gemini generativelanguage' 'https://generativelanguage.googleapis.com/'",
+    "Probe 'Gemini gemini.google.com' 'https://gemini.google.com/'",
+    "Write-Host ''",
+    "Write-Host '说明：状态码 403/451 只能由能读取响应的客户端看到。浏览器 no-cors 看不到。'"
+  ].join("\n");
+
+  var state = { last: null, script: "bash", running: false };
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+  function flagEmoji(cc) {
+    if (!cc || cc.length !== 2) return "";
+    var A = 0x1F1E6;
+    cc = cc.toUpperCase();
+    return String.fromCodePoint(A + cc.charCodeAt(0) - 65, A + cc.charCodeAt(1) - 65);
+  }
+  function countryLabel(cc, name) {
+    var zh = COUNTRY_ZH[cc] || name || cc || "未知";
+    return (flagEmoji(cc) ? flagEmoji(cc) + " " : "") + zh + (cc ? " (" + cc + ")" : "");
+  }
+  function setOf(str) {
+    var o = {};
+    str.split(/\s+/).forEach(function (x) { if (x) o[x] = true; });
+    return o;
+  }
+  var SETS = { openai: setOf(OPENAI_OK), claude: setOf(CLAUDE_OK), gemini: setOf(GEMINI_OK) };
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+    $("themeBtn").textContent = theme === "dark" ? "☀" : "☾";
+  }
+  function initTheme() {
+    var saved = null;
+    try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
+    if (saved !== "dark" && saved !== "light") {
+      saved = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+    applyTheme(saved);
+  }
+
+  function fetchWithTimeout(url, options, ms) {
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var opts = options || {};
+    if (ctrl) opts.signal = ctrl.signal;
+    var timer;
+    var timeout = new Promise(function (_, reject) {
+      timer = setTimeout(function () {
+        if (ctrl) ctrl.abort();
+        reject(new Error("timeout"));
+      }, ms);
+    });
+    return Promise.race([fetch(url, opts), timeout]).finally(function () { clearTimeout(timer); });
+  }
+
+  async function fetchJson(url, ms) {
+    var r = await fetchWithTimeout(url, { cache: "no-store" }, ms || 8000);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }
+  async function fetchText(url, ms) {
+    var r = await fetchWithTimeout(url, { cache: "no-store" }, ms || 8000);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.text();
+  }
+
+  function parseTrace(text) {
+    var o = {};
+    String(text || "").split(/\n/).forEach(function (line) {
+      var i = line.indexOf("=");
+      if (i > 0) o[line.slice(0, i)] = line.slice(i + 1).trim();
+    });
+    return o;
+  }
+
+  function normIp(ip) { return String(ip || "").trim().toLowerCase(); }
+  function family(ip) {
+    if (!ip) return "";
+    return ip.indexOf(":") >= 0 ? "IPv6" : "IPv4";
+  }
+
+  function classifyIp(info) {
+    var asn = Number(info.asn) || 0;
+    var blob = [info.org, info.isp, info.asnOrg, info.hostingType].join(" ").toLowerCase();
+    var reasons = [];
+    var kind = "unknown";
+    var label = "未能判定";
+
+    if (info.hostingType === "hosting") {
+      kind = "datacenter";
+      label = "云机房 / 数据中心";
+      reasons.push("ipwho.is 的 connection.type 标记为 hosting");
+    }
+    if (asn && DC_ASN[asn]) {
+      kind = "datacenter";
+      label = "云机房 / 数据中心";
+      reasons.push("ASN " + asn + " 命中内置机房/云厂商库：" + DC_ASN[asn]);
+    }
+    for (var i = 0; i < DC_WORDS.length; i++) {
+      if (blob.indexOf(DC_WORDS[i][0]) >= 0) {
+        kind = "datacenter";
+        label = "云机房 / 数据中心";
+        reasons.push("组织名包含关键词「" + DC_WORDS[i][1] + "」");
+        break;
+      }
+    }
+    var proxyHit = "";
+    for (var p = 0; p < PROXY_WORDS.length; p++) {
+      if (blob.indexOf(PROXY_WORDS[p][0]) >= 0) { proxyHit = PROXY_WORDS[p][1]; break; }
+    }
+    if (proxyHit) {
+      kind = "proxy";
+      label = "代理 / CDN / WARP 常见段";
+      reasons.push("组织名包含「" + proxyHit + "」，这类地址常见于代理、CDN 或 WARP，不等于一定是住宅出口");
+    }
+    if (kind === "unknown") {
+      for (var r = 0; r < RES_WORDS.length; r++) {
+        if (blob.indexOf(RES_WORDS[r][0]) >= 0) {
+          kind = "residential";
+          label = "原生家宽 / 商宽（按运营商名估算）";
+          reasons.push("组织名包含主流接入运营商「" + RES_WORDS[r][1] + "」");
+          break;
+        }
+      }
+    }
+    if (info.hostingType === "isp" && kind === "unknown") {
+      kind = "residential";
+      label = "接入运营商（库标记为 isp，偏家宽/商宽）";
+      reasons.push("ipwho.is 的 connection.type 标记为 isp");
+    }
+    if (!reasons.length) reasons.push("ASN 与组织名都没有命中内置关键词，因此不做纯净度打分，只标为未能判定");
+    return { kind: kind, label: label, reasons: reasons };
+  }
+
+  function regionStatus(provider, cc) {
+    if (!cc) return { level: "unknown", text: "未知", detail: "没有拿到出口国家码，无法对照官方名单。" };
+    cc = cc.toUpperCase();
+    var ok = !!SETS[provider][cc];
+    var name = countryLabel(cc);
+    if (ok) {
+      var extra = "";
+      if (provider === "claude") extra = " Claude 对机房 IP 与时区冲突通常更敏感，这是经验判断。";
+      return { level: "ok", text: "支持", detail: name + " 在该平台当前公开支持名单中。" + extra };
+    }
+    var blockedNote = "";
+    if (cc === "HK" || cc === "MO" || cc === "CN") {
+      blockedNote = " 中国大陆、香港、澳门均不在 OpenAI、Claude、Gemini 的公开支持名单中。";
+    } else if (["RU", "BY", "KP", "IR", "CU"].indexOf(cc) >= 0) {
+      blockedNote = " 该地区属于三家普遍不支持或受制裁限制的区域。";
+    } else if (cc === "SY") {
+      blockedNote = " 叙利亚不在 OpenAI 与 Claude 支持名单中；Gemini API 名单里列有叙利亚，仍需以实际账号政策为准。";
+    }
+    return { level: "no", text: "不支持 / 受限", detail: name + " 不在该平台公开支持名单中。" + blockedNote };
+  }
+
+  async function probeFavicon() {
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var start = performance.now();
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, TIMEOUT_MS);
+    try {
+      await fetch("https://claude.ai/favicon.ico", {
+        mode: "no-cors",
+        cache: "no-store",
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      return { ok: true, ms: Math.round(performance.now() - start) };
+    } catch (e) {
+      return { ok: false, ms: Math.round(performance.now() - start) };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function probeOnce(url) {
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var start = performance.now();
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, TIMEOUT_MS);
+    try {
+      await fetch(url, {
+        mode: "no-cors",
+        cache: "no-store",
+        redirect: "follow",
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      return { ok: true, ms: Math.round(performance.now() - start) };
+    } catch (e) {
+      if (url === "https://claude.ai/") {
+        var alt = await probeFavicon();
+        if (alt.ok) {
+          return { ok: true, ms: alt.ms, note: "首页 / 的响应带有 Cross-Origin-Resource-Policy: same-origin，浏览器会拦截 no-cors 读取；改用 claude.ai/favicon.ico 确认主机可达。这仍然不是 HTTP 状态码。" };
+        }
+      }
+      return { ok: false, ms: Math.round(performance.now() - start), error: (e && e.name) || "error" };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function median(arr) {
+    if (!arr.length) return null;
+    var a = arr.slice().sort(function (x, y) { return x - y; });
+    var m = Math.floor(a.length / 2);
+    return a.length % 2 ? a[m] : Math.round((a[m - 1] + a[m]) / 2);
+  }
+  function jitterOf(arr) {
+    if (arr.length < 2) return 0;
+    var sum = 0;
+    for (var i = 1; i < arr.length; i++) sum += Math.abs(arr[i] - arr[i - 1]);
+    return Math.round(sum / (arr.length - 1));
+  }
+
+  async function probeEndpoint(ep, rounds) {
+    var samples = [];
+    var first = null;
+    for (var i = 0; i < rounds; i++) {
+      var r = await probeOnce(ep.url);
+      if (i === 0) first = r;
+      samples.push(r);
+    }
+    var okSamples = samples.filter(function (s) { return s.ok; }).map(function (s) { return s.ms; });
+    var note = samples.map(function (s) { return s.note; }).filter(Boolean)[0] || "";
+    return {
+      note: note,
+      label: ep.label,
+      url: ep.url,
+      rounds: rounds,
+      success: okSamples.length,
+      successRate: okSamples.length / rounds,
+      firstMs: first ? first.ms : null,
+      firstOk: first ? first.ok : false,
+      median: median(okSamples),
+      jitter: jitterOf(okSamples),
+      samples: samples
+    };
+  }
+
+  function summarizeProvider(eps) {
+    var allOk = [];
+    var success = 0, total = 0;
+    eps.forEach(function (e) {
+      success += e.success;
+      total += e.rounds;
+      e.samples.forEach(function (s) { if (s.ok) allOk.push(s.ms); });
+    });
+    return {
+      successRate: total ? success / total : 0,
+      median: median(allOk),
+      jitter: jitterOf(allOk),
+      firstMs: eps[0] ? eps[0].firstMs : null,
+      reachable: success > 0
+    };
+  }
+
+  function isPrivateIp(ip) {
+    if (!ip) return false;
+    if (ip.indexOf(":") >= 0) {
+      var l = ip.toLowerCase();
+      return l === "::1" || l.indexOf("fc") === 0 || l.indexOf("fd") === 0 || l.indexOf("fe80") === 0;
+    }
+    var p = ip.split(".").map(Number);
+    if (p.length !== 4 || p.some(function (n) { return isNaN(n); })) return false;
+    if (p[0] === 10 || p[0] === 127) return true;
+    if (p[0] === 192 && p[1] === 168) return true;
+    if (p[0] === 172 && p[1] >= 16 && p[1] <= 31) return true;
+    if (p[0] === 169 && p[1] === 254) return true;
+    return false;
+  }
+
+  async function detectWebrtc(exitIps) {
+    if (typeof RTCPeerConnection === "undefined") {
+      return { status: "unsupported", text: "当前浏览器不支持或已禁用 RTCPeerConnection，无法检测。", risk: "unknown" };
+    }
+    var ips = [];
+    var pc;
+    try {
+      pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }] });
+    } catch (e) {
+      return { status: "blocked", text: "创建 WebRTC 连接失败，可能被浏览器或扩展禁用。", risk: "unknown" };
+    }
+    try {
+      pc.createDataChannel("probe");
+      var done = new Promise(function (resolve) {
+        var timer = setTimeout(function () { resolve("timeout"); }, 3500);
+        pc.onicecandidate = function (ev) {
+          if (!ev.candidate) { clearTimeout(timer); resolve("done"); return; }
+          var cand = ev.candidate.candidate || "";
+          var m = cand.match(/([0-9]{1,3}(?:\.[0-9]{1,3}){3}|[a-fA-F0-9:]{2,}:[a-fA-F0-9:]+)/);
+          if (m) ips.push(m[1]);
+        };
+      });
+      var offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      var why = await done;
+      pc.close();
+      var uniq = [];
+      ips.forEach(function (ip) { if (uniq.indexOf(ip) < 0 && ip.indexOf(".local") < 0) uniq.push(ip); });
+      var lan = uniq.filter(isPrivateIp);
+      var pubs = uniq.filter(function (ip) { return !isPrivateIp(ip); });
+      var exitSet = {};
+      (exitIps || []).forEach(function (ip) { if (ip) exitSet[normIp(ip)] = true; });
+      var foreign = pubs.filter(function (ip) { return !exitSet[normIp(ip)]; });
+      if (!uniq.length) {
+        return { status: why, text: "没有收集到可解析的 ICE 候选。可能被浏览器隐私设置隐藏，或 STUN 超时。这不代表一定没有泄露。", risk: "unknown" };
+      }
+      if (foreign.length) {
+        return { status: "leak", text: "发现与当前出口不同的公网候选地址：" + foreign.join("、") + "。可能存在 WebRTC 泄露。", risk: "high" };
+      }
+      if (lan.length) {
+        return { status: "lan", text: "暴露了局域网地址：" + lan.join("、") + "。公网出口未见额外地址。", risk: "low" };
+      }
+      return { status: "ok", text: "收集到的候选地址未显示与出口不同的公网 IP。候选：" + uniq.join("、"), risk: "none" };
+    } catch (e) {
+      try { pc.close(); } catch (e2) {}
+      return { status: "error", text: "WebRTC 检测未完成：" + (e && e.message ? e.message : "未知错误"), risk: "unknown" };
+    }
+  }
+
+  function tzOffsetLabel() {
+    var off = -new Date().getTimezoneOffset();
+    var sign = off >= 0 ? "+" : "-";
+    var abs = Math.abs(off);
+    var h = String(Math.floor(abs / 60)).padStart(2, "0");
+    var m = String(abs % 60).padStart(2, "0");
+    return "UTC" + sign + h + ":" + m;
+  }
+
+  function checkTimezone(browserTz, ipTz, ipCc) {
+    var browserCc = TZ_COUNTRY[browserTz] || "";
+    if (ipTz && browserTz === ipTz) {
+      return { level: "ok", scoreHint: "match", text: "浏览器时区 " + browserTz + " 与 IP 库时区 " + ipTz + " 一致。" };
+    }
+    if (browserCc && ipCc && browserCc === ipCc) {
+      return { level: "ok", scoreHint: "match", text: "浏览器时区 " + browserTz + " 与出口国家 " + ipCc + " 属于同一国家/地区。" };
+    }
+    if (browserCc && ipCc && browserCc !== ipCc) {
+      var zhLike = browserCc === "CN" || browserCc === "HK" || browserCc === "MO";
+      var text = "浏览器时区 " + browserTz + "（偏向 " + browserCc + "）与出口地区 " + ipCc + " 不一致。";
+      if (zhLike && ipCc !== "CN" && ipCc !== "HK") {
+        text += " 本机时区落在中国大陆/港澳，而出口在其他地区，这是环境检查里较常见的冲突。建议把系统时区改成出口地区对应时区。";
+      } else {
+        text += " 建议让系统时区与出口地区对齐，降低环境不一致带来的额外校验。";
+      }
+      return { level: "mid", scoreHint: "mismatch", text: text };
+    }
+    if (ipTz && browserTz && ipTz !== browserTz) {
+      return { level: "low", scoreHint: "partial", text: "浏览器时区 " + browserTz + " 与 IP 库时区 " + ipTz + " 不同，但无法精确映射到国家，记为低风险提示。" };
+    }
+    return { level: "low", scoreHint: "partial", text: "时区信息不完整，未能严格比对。" };
+  }
+
+  function checkLanguage(langs, ipCc) {
+    var list = (langs || []).join(", ") || "（空）";
+    var joined = (langs || []).join(",").toLowerCase();
+    var zh = joined.indexOf("zh") >= 0;
+    if (!ipCc) return { level: "low", text: "浏览器语言：" + list + "。出口国家未知，未做地区对照。" };
+    if (zh && ["CN", "HK", "MO", "TW", "SG"].indexOf(ipCc) < 0) {
+      return { level: "low", text: "浏览器语言包含中文（" + list + "），出口地区是 " + ipCc + "。语言本身通常不是封号依据，但和时区冲突叠在一起时更显眼。不必为了跑分强行改语言，优先对齐时区。" };
+    }
+    return { level: "ok", text: "浏览器语言：" + list + "。未发现需要单独提示的语言与出口冲突。" };
+  }
+
+  function latencyScore(summary) {
+    if (!summary.reachable) return 0;
+    var rate = summary.successRate;
+    var med = summary.median == null ? 9999 : summary.median;
+    var lat = 4;
+    if (med <= 180) lat = 25;
+    else if (med <= 350) lat = 21;
+    else if (med <= 600) lat = 16;
+    else if (med <= 1000) lat = 11;
+    else if (med <= 1800) lat = 7;
+    var jitter = summary.jitter || 0;
+    if (jitter > 400) lat -= 4;
+    else if (jitter > 180) lat -= 2;
+    return Math.max(0, Math.round(lat * rate));
+  }
+
+  function regionScore(reg) {
+    if (reg.level === "ok") return 35;
+    if (reg.level === "unknown") return 16;
+    return 4;
+  }
+
+  function ipTypeScore(provider, kind) {
+    var strict = provider === "claude";
+    if (kind === "residential") return 25;
+    if (kind === "unknown") return strict ? 14 : 16;
+    if (kind === "datacenter") return strict ? 8 : 13;
+    if (kind === "proxy") return strict ? 6 : 10;
+    return 14;
+  }
+
+  function envScore(tz, webrtc, split) {
+    var s = 15;
+    if (tz.scoreHint === "mismatch") s -= 6;
+    else if (tz.scoreHint === "partial") s -= 2;
+    if (webrtc.risk === "high") s -= 5;
+    else if (webrtc.risk === "low") s -= 1;
+    if (split) s -= 1;
+    return Math.max(0, s);
+  }
+
+  function gradeOf(score) {
+    if (score >= 90) return "S";
+    if (score >= 80) return "A";
+    if (score >= 70) return "B";
+    if (score >= 55) return "C";
+    return "D";
+  }
+  function badgeFor(score, reg, reachable) {
+    if (!reachable) return { cls: "b-bad", text: "未连通" };
+    if (reg.level === "no") return { cls: "b-bad", text: "地区受限" };
+    if (score >= 80) return { cls: "b-good", text: "较适合" };
+    if (score >= 60) return { cls: "b-warn", text: "可用但有扣分" };
+    return { cls: "b-bad", text: "风险偏高" };
+  }
+
+  function oneLiner(p, score, reg, summary, ipKind) {
+    if (!summary.reachable) return "三轮探测都没有在超时前拿到响应，当前网络到该平台域名不通或被拦截。";
+    if (reg.level === "no") return "域名能连通，但出口地区不在官方支持名单中。连通不等于账号可用，仍可能遇到地区限制。";
+    if (ipKind === "datacenter" || ipKind === "proxy") {
+      if (p === "claude") return "地区在支持名单内，但出口被估算为机房或代理段，Claude 对这类地址通常更敏感。";
+      return "地区在支持名单内，出口偏机房/代理段。本页无法读取平台侧的 IP 声誉分。";
+    }
+    if (score >= 80) return "地区受支持，连通正常，综合环境比较干净。";
+    return "基本可用，但仍有延迟、抖动或环境一致性方面的扣分。";
+  }
+
+  function setProgress(pct, text, stage, doneStages) {
+    $("bar").style.width = pct + "%";
+    $("pctText").textContent = pct + "%";
+    $("stageText").textContent = text;
+    document.querySelectorAll(".stage").forEach(function (el) {
+      var s = el.getAttribute("data-stage");
+      el.classList.remove("on", "done");
+      if ((doneStages || []).indexOf(s) >= 0) el.classList.add("done");
+      else if (s === stage) el.classList.add("on");
+    });
+  }
+
+  async function identifyIp() {
+    var primary = null, backup = null, errors = [];
+    try {
+      var j = await fetchJson("https://ipwho.is/", 8000);
+      if (j && j.success !== false && j.ip) {
+        primary = {
+          source: "ipwho.is",
+          ip: j.ip,
+          version: j.type || family(j.ip),
+          country: j.country,
+          cc: j.country_code,
+          city: j.city,
+          asn: j.connection && j.connection.asn,
+          org: (j.connection && (j.connection.org || j.connection.isp)) || "",
+          isp: j.connection && j.connection.isp,
+          asnOrg: j.connection && j.connection.org,
+          hostingType: j.connection && j.connection.type,
+          timezone: j.timezone && j.timezone.id,
+          flag: j.flag && j.flag.emoji
+        };
+      }
+    } catch (e) { errors.push("ipwho.is: " + e.message); }
+
+    try {
+      var b = await fetchJson("https://api.ip.sb/geoip", 8000);
+      if (b && b.ip) {
+        backup = {
+          source: "api.ip.sb",
+          ip: b.ip,
+          version: family(b.ip),
+          country: b.country,
+          cc: b.country_code,
+          city: b.city,
+          asn: b.asn,
+          org: b.asn_organization || b.organization || b.isp || "",
+          isp: b.isp,
+          asnOrg: b.asn_organization,
+          hostingType: "",
+          timezone: b.timezone
+        };
+      }
+    } catch (e) { errors.push("api.ip.sb: " + e.message); }
+
+    if (!primary && !backup) {
+      try {
+        var g = await fetchJson("https://get.geojs.io/v1/ip/geo.json", 8000);
+        if (g && g.ip) {
+          backup = {
+            source: "geojs.io",
+            ip: g.ip,
+            version: family(g.ip),
+            country: g.country,
+            cc: g.country_code,
+            city: g.city,
+            asn: g.asn,
+            org: g.organization_name || g.organization || "",
+            isp: g.organization_name,
+            asnOrg: g.organization_name,
+            hostingType: "",
+            timezone: g.timezone
+          };
+        }
+      } catch (e) { errors.push("geojs: " + e.message); }
+    }
+
+    var echoes = [];
+    try {
+      var ipify = await fetchJson("https://api64.ipify.org?format=json", 8000);
+      if (ipify && ipify.ip) echoes.push({ source: "api64.ipify.org", ip: ipify.ip });
+    } catch (e) { errors.push("ipify: " + e.message); }
+    try {
+      var tr = parseTrace(await fetchText("https://www.cloudflare.com/cdn-cgi/trace", 8000));
+      if (tr.ip) echoes.push({ source: "cloudflare trace", ip: tr.ip, loc: tr.loc, colo: tr.colo, warp: tr.warp });
+    } catch (e) { errors.push("cloudflare trace: " + e.message); }
+    try {
+      var v4 = await fetchJson("https://api.ipify.org?format=json", 8000);
+      if (v4 && v4.ip) echoes.push({ source: "api.ipify.org (IPv4)", ip: v4.ip });
+    } catch (e) { errors.push("ipify v4: " + e.message); }
+
+    return { main: primary || backup, primary: primary, backup: backup, echoes: echoes, errors: errors };
+  }
+
+  function consistencyReport(pack) {
+    var rows = [];
+    if (pack.primary) rows.push({ source: pack.primary.source, ip: pack.primary.ip });
+    if (pack.backup) rows.push({ source: pack.backup.source, ip: pack.backup.ip });
+    pack.echoes.forEach(function (e) { rows.push(e); });
+    var byFam = { IPv4: {}, IPv6: {} };
+    rows.forEach(function (r) {
+      var f = family(r.ip);
+      if (!byFam[f]) return;
+      var k = normIp(r.ip);
+      if (!byFam[f][k]) byFam[f][k] = [];
+      byFam[f][k].push(r.source);
+    });
+    var split = false;
+    var notes = [];
+    ["IPv4", "IPv6"].forEach(function (f) {
+      var keys = Object.keys(byFam[f]);
+      if (keys.length > 1) {
+        split = true;
+        notes.push(f + " 在不同查询源上看到了不同出口：" + keys.map(function (k) {
+          return k + "（" + byFam[f][k].join("、") + "）";
+        }).join("；"));
+      }
+    });
+    var dual = Object.keys(byFam.IPv4).length > 0 && Object.keys(byFam.IPv6).length > 0;
+    var text;
+    if (!rows.length) text = "所有 IP 回显都失败了。";
+    else if (split) text = "不同查询源返回的出口地址不完全相同。" + notes.join(" ") + " Cloudflare WARP、运营商级 NAT 或代理出口池可能会给每次连接分配不同地址，这不一定是分流。若地址差异很大，再检查代理是否把不同 AI 域名分到了不同节点，并用下方终端脚本核对。";
+    else if (dual) text = "同一协议族内出口一致。同时观察到 IPv4 与 IPv6，属于双栈，不直接判定为分流。";
+    else text = "已比对的查询源出口一致。";
+    var detail = rows.map(function (r) {
+      return r.source + " → " + r.ip + (r.loc ? " / loc=" + r.loc : "") + (r.warp ? " / warp=" + r.warp : "");
+    }).join("；");
+    return { split: split, dual: dual, text: text, detail: detail, rows: rows };
+  }
+
+  function renderIp(pack, cls, cons) {
+    var m = pack.main;
+    if (!m) {
+      $("ipAddr").textContent = "未能获取";
+      $("ipBasis").textContent = "IP 信息源都失败了。" + (pack.errors.join("；") || "");
+      $("ipConsistency").textContent = "多源出口一致性：" + cons.text;
+      return;
+    }
+    $("ipAddr").textContent = m.ip + " · " + (m.version || family(m.ip));
+    $("ipCountry").textContent = (m.flag ? m.flag + " " : "") + countryLabel(m.cc, m.country);
+    $("ipCity").textContent = m.city || "—";
+    $("ipAsn").textContent = m.asn ? ("AS" + m.asn) : "—";
+    $("ipOrg").textContent = m.org || m.isp || "—";
+    $("ipType").textContent = cls.label;
+    $("ipTz").textContent = m.timezone || "—";
+    $("ipSrc").textContent = m.source + (pack.backup && pack.primary ? "（备用 " + pack.backup.source + "）" : "");
+    $("ipBasis").innerHTML = "<strong>评估依据：</strong>" + esc(cls.reasons.join("；")) + "。这是基于 ASN / 组织名的估算，不是 IP 风险数据库评分。";
+    $("ipConsistency").innerHTML = "<strong>多源出口一致性：</strong>" + esc(cons.text) + (cons.detail ? "<br>" + esc(cons.detail) : "");
+  }
+
+  function renderMatrix(results, aux) {
+    var html = "";
+    results.forEach(function (p) {
+      html += '<div class="prov"><h3><span>' + esc(p.name) + '</span><span class="badge ' + (p.summary.reachable ? "b-good" : "b-bad") + '">' + (p.summary.reachable ? "有响应" : "无响应") + "</span></h3>";
+      html += '<div class="table-scroll"><table><thead><tr><th>端点</th><th>连通</th><th>首轮握手</th><th>中位延迟</th><th>抖动</th><th>成功率</th></tr></thead><tbody>';
+      p.endpoints.forEach(function (e) {
+        html += "<tr><td>" + esc(e.label) + (e.note ? "<br><span class='small'>" + esc(e.note) + "</span>" : "") + "</td><td>" + (e.success ? e.success + "/" + e.rounds + " 成功" : "失败") + "</td><td>" + (e.firstMs == null ? "—" : e.firstMs + " ms" + (e.firstOk ? "" : "（失败）")) + "</td><td>" + (e.median == null ? "—" : e.median + " ms") + "</td><td>" + e.jitter + " ms</td><td>" + Math.round(e.successRate * 100) + "%</td></tr>";
+      });
+      html += "</tbody></table></div></div>";
+    });
+    $("matrix").innerHTML = html || '<p class="small">没有测速结果。</p>';
+
+    var ah = '<table><thead><tr><th>服务</th><th>端点</th><th>成功率</th><th>中位延迟</th><th>抖动</th></tr></thead><tbody>';
+    aux.forEach(function (a) {
+      ah += "<tr><td>" + esc(a.name) + "</td><td>" + esc(a.label) + "</td><td>" + Math.round(a.successRate * 100) + "%</td><td>" + (a.median == null ? "—" : a.median + " ms") + "</td><td>" + a.jitter + " ms</td></tr>";
+    });
+    ah += "</tbody></table><p class='small'>辅助项只作参考，不计入综合分。</p>";
+    $("auxBox").innerHTML = ah;
+  }
+
+  function renderRegions(cc) {
+    var rows = [
+      ["openai", "OpenAI / ChatGPT"],
+      ["claude", "Anthropic / Claude"],
+      ["gemini", "Google / Gemini"]
+    ];
+    $("regionBody").innerHTML = rows.map(function (r) {
+      var st = regionStatus(r[0], cc);
+      var badge = st.level === "ok" ? "b-good" : st.level === "no" ? "b-bad" : "b-warn";
+      return "<tr><td>" + r[1] + "</td><td><span class='badge " + badge + "'>" + st.text + "</span></td><td>" + esc(st.detail) + "</td></tr>";
+    }).join("");
+  }
+
+  function renderEnv(env) {
+    function block(title, level, text) {
+      var badge = level === "ok" || level === "none" ? "b-good" : level === "high" ? "b-bad" : level === "unknown" ? "b-muted" : "b-warn";
+      var label = level === "ok" || level === "none" ? "一致 / 未见异常" : level === "high" ? "需注意" : level === "unknown" ? "无法判定" : "有提示";
+      return '<div class="check"><h3>' + title + ' <span class="badge ' + badge + '">' + label + '</span></h3><p class="small">' + esc(text) + "</p></div>";
+    }
+    $("envChecks").innerHTML =
+      block("时区一致性", env.tz.level, env.tz.text + " 当前偏移 " + env.offset + "。") +
+      block("语言与区域", env.lang.level, env.lang.text) +
+      block("WebRTC 泄露", env.webrtc.risk, env.webrtc.text);
+  }
+
+  function renderScores(report) {
+    $("totalScore").textContent = String(report.total);
+    $("gradeText").textContent = report.grade + " 级";
+    $("gradeHint").textContent = "综合分 " + report.total + "，三家平均";
+    var circ = 314.16;
+    $("gaugeArc").style.strokeDashoffset = String(circ * (1 - report.total / 100));
+    ["openai", "claude", "gemini"].forEach(function (id) {
+      var card = document.querySelector('.ai[data-ai="' + id + '"]');
+      var s = report.scores[id];
+      var b = badgeFor(s.total, s.regionInfo, s.reachable);
+      card.querySelector(".scoreline").innerHTML = "<b>" + s.total + "</b><span class='badge " + b.cls + "'>" + b.text + "</span>";
+      card.querySelector("p").textContent = s.line;
+    });
+    var keys = [
+      ["地区合规 / 35", "region"],
+      ["IP 类型估算 / 25", "iptype"],
+      ["连通与延迟 / 25", "latency"],
+      ["环境一致性 / 15", "env"],
+      ["小计 / 100", "total"]
+    ];
+    $("breakBody").innerHTML = keys.map(function (k) {
+      return "<tr><td>" + k[0] + "</td><td>" + report.scores.openai[k[1]] + "</td><td>" + report.scores.claude[k[1]] + "</td><td>" + report.scores.gemini[k[1]] + "</td></tr>";
+    }).join("");
+    $("adviceList").innerHTML = report.advice.map(function (a) { return "<li>" + esc(a) + "</li>"; }).join("");
+  }
+
+  function buildAdvice(report, ctx) {
+    var out = [];
+    var cc = ctx.cc;
+    if (cc && (cc === "CN" || cc === "HK" || cc === "MO")) {
+      out.push("当前出口地区是 " + cc + "，不在 OpenAI、Claude、Gemini 的公开支持名单中。若要稳定使用，需要换到官方支持的地区出口，并避免账号资料与出口地区长期冲突。");
+    } else if (cc && (!SETS.openai[cc] || !SETS.claude[cc] || !SETS.gemini[cc])) {
+      out.push("出口地区 " + cc + " 至少不在其中一家的公开支持名单中。先对照上方地区表，再决定是否更换出口。");
+    }
+    if (ctx.kind === "datacenter" || ctx.kind === "proxy") {
+      out.push("出口被估算为机房、CDN 或代理常见段。若主要用于 Claude，优先考虑住宅或原生家宽出口。本页不能验证 IP 是否被平台标记，只能根据 ASN 和组织名估计。");
+    }
+    if (ctx.tz.scoreHint === "mismatch") {
+      out.push("系统时区与出口地区不一致。把操作系统时区改成出口所在地时区，并重启浏览器后再测一次。");
+    }
+    if (ctx.split) {
+      out.push("多源查询看到的出口地址不完全相同。先确认是不是同一出口池按连接分配的不同地址；如果差异很大，再检查 OpenAI、Claude、Gemini 是否被分流到不同节点。");
+    }
+    if (ctx.webrtc.risk === "high") {
+      out.push("WebRTC 暴露了与出口不同的公网地址。可在浏览器中限制 WebRTC，或使用会接管 WebRTC 的代理模式，避免真实出口被旁路暴露。");
+    }
+    var slow = ["openai", "claude", "gemini"].filter(function (id) {
+      var s = report.scores[id];
+      return s.reachable && s.median != null && s.median > 800;
+    });
+    if (slow.length) out.push("部分平台中位延迟超过 800 ms。可以换更近的支持地区节点，或检查本机代理是否绕路。");
+    var down = ["openai", "claude", "gemini"].filter(function (id) { return !report.scores[id].reachable; });
+    if (down.length) out.push("有平台域名完全没有响应。先确认代理是否放行对应域名，再用下方终端脚本查看真实状态码。");
+    if (report.scores.claude.total + 8 < report.scores.openai.total && (ctx.kind === "datacenter" || ctx.kind === "proxy")) {
+      out.push("Claude 分项明显更低时，可以优先走官方 API 或独立浏览器配置，减少网页端环境互相干扰。这不能改变地区政策，只是减少本地环境冲突。");
+    }
+    if (!out.length) out.push("当前没有明显的地区、分流或时区冲突。保持出口稳定，避免频繁切换国家，即可作为日常使用环境。");
+    if (out.length < 3) out.push("网页测速只能证明网络层有没有响应。若页面能打开但账号提示地区不可用，请用终端脚本查看 403 / 451 或地区拦截页。");
+    if (out.length < 3) out.push("换节点后可以填写节点备注再跑一次，历史表会保留对比，方便挑选更稳的线路。");
+    return out.slice(0, 5);
+  }
+
+  function loadHist() {
+    try {
+      var raw = localStorage.getItem(HIST_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function saveHist(arr) {
+    try { localStorage.setItem(HIST_KEY, JSON.stringify(arr.slice(0, 30))); } catch (e) {}
+  }
+  function fmtTime(ts) {
+    var d = new Date(ts);
+    var p = function (n) { return String(n).padStart(2, "0"); };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+  function renderHist() {
+    var arr = loadHist();
+    if (!arr.length) {
+      $("histBody").innerHTML = '<tr><td colspan="10" class="small">还没有记录。</td></tr>';
+      return;
+    }
+    $("histBody").innerHTML = arr.map(function (h) {
+      return "<tr>" +
+        "<td><input class='rename' data-rename='" + esc(h.id) + "' value='" + esc(h.name) + "' maxlength='40' aria-label='节点备注'></td>" +
+        "<td>" + esc(h.ip) + "<br><span class='small'>" + esc(h.region) + "</span></td>" +
+        "<td>" + esc(h.ipType) + "</td>" +
+        "<td><b>" + esc(h.total) + "</b> " + esc(h.grade) + "</td>" +
+        "<td>" + esc(h.openai) + "</td>" +
+        "<td>" + esc(h.claude) + "</td>" +
+        "<td>" + esc(h.gemini) + "</td>" +
+        "<td>" + (h.avgLatency == null ? "—" : esc(h.avgLatency) + " ms") + "</td>" +
+        "<td>" + esc(fmtTime(h.ts)) + "</td>" +
+        "<td><button class='btn ghost' data-del='" + esc(h.id) + "' type='button'>删除</button></td>" +
+        "</tr>";
+    }).join("");
+  }
+
+  function reportText(h) {
+    if (!h) return "还没有跑分结果。";
+    return [
+      "AI 网络环境跑分报告",
+      "节点：" + h.name,
+      "时间：" + fmtTime(h.ts),
+      "出口 IP：" + h.ip,
+      "地区：" + h.region,
+      "IP 类型估算：" + h.ipType,
+      "综合分：" + h.total + "（" + h.grade + "）",
+      "OpenAI：" + h.openai + "  Claude：" + h.claude + "  Gemini：" + h.gemini,
+      "平均延迟：" + (h.avgLatency == null ? "—" : h.avgLatency + " ms"),
+      "说明：连通性来自浏览器 no-cors 请求耗时，不包含 HTTP 403/451 状态码。IP 类型是 ASN/组织名估算。"
+    ].join("\n");
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (e) {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e2) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+  }
+
+  function showScript() {
+    $("scriptPre").textContent = state.script === "bash" ? BASH_SCRIPT : PS_SCRIPT;
+    $("tabBash").setAttribute("aria-selected", state.script === "bash" ? "true" : "false");
+    $("tabPs").setAttribute("aria-selected", state.script === "ps" ? "true" : "false");
+  }
+
+  async function runAll() {
+    if (state.running) return;
+    state.running = true;
+    $("runBtn").disabled = true;
+    var done = [];
+    try {
+      setProgress(6, "正在识别出口 IP…", "ip", done);
+      var pack = await identifyIp();
+      var cls = pack.main ? classifyIp(pack.main) : { kind: "unknown", label: "未能判定", reasons: ["IP 信息获取失败"] };
+      var cons = consistencyReport(pack);
+      renderIp(pack, cls, cons);
+      done.push("ip");
+      setProgress(22, "正在测试御三家连通与延迟…", "net", done);
+
+      var results = [];
+      for (var i = 0; i < PROVIDERS.length; i++) {
+        var prov = PROVIDERS[i];
+        var eps = [];
+        for (var j = 0; j < prov.endpoints.length; j++) {
+          setProgress(22 + Math.round(((i * 2 + j) / 6) * 46), "正在测速 " + prov.endpoints[j].label + "…", "net", done);
+          eps.push(await probeEndpoint(prov.endpoints[j], ROUNDS));
+        }
+        results.push({ id: prov.id, name: prov.name, endpoints: eps, summary: summarizeProvider(eps) });
+      }
+      var aux = [];
+      for (var a = 0; a < AUX.length; a++) {
+        setProgress(70, "正在测辅助生态 " + AUX[a].label + "…", "net", done);
+        var ar = await probeEndpoint({ label: AUX[a].label, url: AUX[a].url }, 2);
+        ar.name = AUX[a].name;
+        aux.push(ar);
+      }
+      renderMatrix(results, aux);
+      var cc = pack.main && pack.main.cc ? String(pack.main.cc).toUpperCase() : "";
+      renderRegions(cc);
+      done.push("net");
+
+      setProgress(82, "正在体检时区、语言与 WebRTC…", "env", done);
+      var browserTz = "";
+      try { browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+      var langs = navigator.languages && navigator.languages.length ? Array.prototype.slice.call(navigator.languages) : [navigator.language || ""];
+      var exitIps = cons.rows.map(function (r) { return r.ip; });
+      if (pack.main) exitIps.push(pack.main.ip);
+      var webrtc = await detectWebrtc(exitIps);
+      var tz = checkTimezone(browserTz, pack.main && pack.main.timezone, cc);
+      var lang = checkLanguage(langs, cc);
+      renderEnv({ tz: tz, lang: lang, webrtc: webrtc, offset: tzOffsetLabel() });
+      done.push("env");
+
+      setProgress(94, "正在生成评分…", "score", done);
+      var scores = {};
+      results.forEach(function (p) {
+        var reg = regionStatus(p.id, cc);
+        var parts = {
+          region: regionScore(reg),
+          iptype: ipTypeScore(p.id, cls.kind),
+          latency: latencyScore(p.summary),
+          env: envScore(tz, webrtc, cons.split)
+        };
+        var total = parts.region + parts.iptype + parts.latency + parts.env;
+        if (reg.level === "no") total = Math.min(total, 48);
+        scores[p.id] = {
+          region: parts.region,
+          iptype: parts.iptype,
+          latency: parts.latency,
+          env: parts.env,
+          total: total,
+          regionInfo: reg,
+          reachable: p.summary.reachable,
+          median: p.summary.median,
+          line: oneLiner(p.id, total, reg, p.summary, cls.kind)
+        };
+      });
+      var total = Math.round((scores.openai.total + scores.claude.total + scores.gemini.total) / 3);
+      var report = { total: total, grade: gradeOf(total), scores: scores };
+      report.advice = buildAdvice(report, { cc: cc, kind: cls.kind, tz: tz, split: cons.split, webrtc: webrtc });
+      renderScores(report);
+      done.push("score");
+
+      var meds = results.map(function (p) { return p.summary.median; }).filter(function (n) { return n != null; });
+      var avgLatency = meds.length ? Math.round(meds.reduce(function (s, n) { return s + n; }, 0) / meds.length) : null;
+      var name = ($("nodeName").value || "").trim() || ((pack.main && (COUNTRY_ZH[cc] || pack.main.country)) || "未命名节点");
+      var entry = {
+        id: String(Date.now()) + "-" + Math.random().toString(16).slice(2, 6),
+        name: name,
+        ip: pack.main ? pack.main.ip : "未知",
+        region: pack.main ? countryLabel(cc, pack.main.country) : "未知",
+        ipType: cls.label,
+        total: total,
+        grade: report.grade,
+        openai: scores.openai.total,
+        claude: scores.claude.total,
+        gemini: scores.gemini.total,
+        avgLatency: avgLatency,
+        ts: Date.now()
+      };
+      var hist = loadHist();
+      hist.unshift(entry);
+      saveHist(hist);
+      state.last = entry;
+      renderHist();
+      setProgress(100, "跑分完成", "", done);
+    } catch (err) {
+      setProgress(100, "跑分中断：" + (err && err.message ? err.message : "未知错误"), "", done);
+      console.error(err);
+    } finally {
+      state.running = false;
+      $("runBtn").disabled = false;
+    }
+  }
+
+  $("themeBtn").addEventListener("click", function () {
+    var cur = document.documentElement.getAttribute("data-theme");
+    applyTheme(cur === "dark" ? "light" : "dark");
+  });
+  $("runBtn").addEventListener("click", runAll);
+  $("tabBash").addEventListener("click", function () { state.script = "bash"; showScript(); });
+  $("tabPs").addEventListener("click", function () { state.script = "ps"; showScript(); });
+  $("copyScriptBtn").addEventListener("click", async function () {
+    var ok = await copyText($("scriptPre").textContent);
+    $("scriptHint").textContent = ok ? "已复制" : "复制失败，请手动选择文本";
+  });
+  $("copyReportBtn").addEventListener("click", async function () {
+    var h = state.last || loadHist()[0];
+    var ok = await copyText(reportText(h));
+    $("copyHint").textContent = ok ? "报告已复制" : "复制失败，请手动复制";
+  });
+  $("clearHistBtn").addEventListener("click", function () {
+    if (!loadHist().length) return;
+    if (!confirm("确定清空全部节点历史？")) return;
+    saveHist([]);
+    state.last = null;
+    renderHist();
+  });
+  $("histBody").addEventListener("click", function (ev) {
+    var btn = ev.target.closest("[data-del]");
+    if (!btn) return;
+    var id = btn.getAttribute("data-del");
+    saveHist(loadHist().filter(function (h) { return h.id !== id; }));
+    renderHist();
+  });
+  $("histBody").addEventListener("change", function (ev) {
+    var inp = ev.target.closest("[data-rename]");
+    if (!inp) return;
+    var id = inp.getAttribute("data-rename");
+    var arr = loadHist();
+    arr.forEach(function (h) { if (h.id === id) h.name = inp.value.trim() || h.name; });
+    saveHist(arr);
+  });
+
+  initTheme();
+  showScript();
+  renderHist();
+})();
+</script>
+</body>
+</html>
